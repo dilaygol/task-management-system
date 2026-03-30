@@ -1,0 +1,353 @@
+<div class="board-layout">
+    <div class="page-header">
+        <div class="header-top">
+            <h1 class="page-title">
+                <span class="material-symbols-outlined title-icon">task_alt</span>
+                Tasks
+            </h1>
+            <div class="header-actions">
+                @if (!isViewer()) {
+                <button class="btn-primary-sm" (click)="addTask()">
+                    <span class="material-symbols-outlined">add</span>
+                    Add New Task
+                </button>
+                }
+            </div>
+        </div>
+        <div class="header-bottom">
+            <div class="search-container">
+                <span class="material-symbols-outlined search-icon">search</span>
+                <input type="text" class="header-search-input" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                    placeholder="Search tasks by title or description...">
+            </div>
+            <div class="header-controls">
+                <div class="view-switcher-group">
+                    <button class="switcher-btn" [class.active]="viewMode() === 'board'" (click)="viewMode.set('board')"
+                        title="Board View">
+                        <span class="material-symbols-outlined">grid_view</span>
+                    </button>
+                    <button class="switcher-btn" [class.active]="viewMode() === 'list'" (click)="viewMode.set('list')"
+                        title="List View">
+                        <span class="material-symbols-outlined">list</span>
+                    </button>
+                </div>
+                
+                <select class="header-select" [ngModel]="priorityFilter()" (ngModelChange)="priorityFilter.set($event)">
+                    <option value="all">Priority: All</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @if (viewMode() === 'board') {
+    <div #boardCanvas class="board-canvas" cdkDropListGroup>
+        <div class="board-inner">
+            @for (column of columns(); track column.id) {
+            <div class="board-column" [class.wip-over]="isOverWipLimit(column.id)">
+                <div class="column-header">
+                    <div class="column-title-wrapper">
+                        <span class="column-dot" [style.background-color]="column.color"></span>
+                        @if (editingColumnId() === column.id) {
+                        <input type="text" class="column-title-input" [ngModel]="editColumnName()"
+                            (ngModelChange)="editColumnName.set($event)" (blur)="saveRenameColumn(column.id)"
+                            (keyup.enter)="saveRenameColumn(column.id)" autofocus>
+                        } @else {
+                        <h3 class="column-title"
+                            (dblclick)="isAdminOrLead() ? startRenameColumn(column.id, column.name) : null">
+                            {{ column.name }}</h3>
+                        }
+                        <!-- WIP display: click to edit if admin -->
+                        <span class="wip-badge" [class.wip-over]="isOverWipLimit(column.id)"
+                            (click)="isAdminOrLead() && wipEditColumnId() !== column.id ? openWipEdit(column.id, column.wipLimit) : null"
+                            [title]="isAdminOrLead() ? 'Click to set WIP limit' : ''">
+                            @if (wipEditColumnId() === column.id) {
+                            <input type="number" class="wip-input" [ngModel]="wipEditValue()"
+                                (ngModelChange)="wipEditValue.set($event)" (blur)="saveWipLimit(column.id)"
+                                (keyup.enter)="saveWipLimit(column.id)" min="0" autofocus>
+                            } @else {
+                            {{ getTasksByColumn(column.id).length }}@if (column.wipLimit > 0) {/{{ column.wipLimit }}}
+                            }
+                        </span>
+                    </div>
+                    <div class="column-actions">
+                        @if (isAdminOrLead() && !isStandardColumn(column)) {
+                        <button class="btn-icon-ghost sm" (click)="deleteColumn(column.id)" title="Delete Column">
+                            <span class="material-symbols-outlined">delete</span>
+                        </button>
+                        }
+                        @if (!isViewer()) {
+                        <button class="btn-icon-ghost" (click)="addTask(column.id)" title="Add Task">
+                            <span class="material-symbols-outlined">add</span>
+                        </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="task-list" cdkDropList [id]="column.id" [cdkDropListData]="getTasksByColumn(column.id)"
+                    (cdkDropListDropped)="drop($event)" [cdkDropListDisabled]="isViewer()">
+
+                    @for (task of getTasksByColumn(column.id); track task.id) {
+                    <div class="task-card" cdkDrag [cdkDragDisabled]="isBlocked(task) || isViewer()"
+                        (cdkDragStarted)="isDragging.set(true)" (cdkDragEnded)="isDragging.set(false)"
+                        [class.blocked-task]="isBlocked(task)" (click)="openTask(task.id)">
+                        <div class="task-labels">
+                            <span class="priority-label" [ngClass]="'priority-' + task.priority">
+                                {{ task.priority }}
+                            </span>
+
+                            @for (editor of rt.activeEditors() | keyvalue; track editor.key) {
+                                @if (editor.value.taskId === task.id) {
+                                    <span class="active-editor-badge" [style.background-color]="getMemberById(editor.value.userId)?.avatarColor || '#ccc'">
+                                        {{ editor.value.userName }} is editing...
+                                    </span>
+                                }
+                            }
+
+                            @if (isBlocked(task)) {
+                            <span class="dep-badge blocked"
+                                [title]="'Cannot start until these are completed: ' + blockingTooltip(task)">
+                                <span class="material-symbols-outlined">lock</span> Blocked
+                            </span>
+                            }
+
+                            @if (blockingCount(task) > 0) {
+                            <span class="dep-badge blocking" title="This task is blocking other tasks">
+                                <span class="material-symbols-outlined">link</span> Blocking {{ blockingCount(task) }}
+                            </span>
+                            }
+                        </div>
+                        <h4 class="task-title">{{ task.title }}</h4>
+
+                        @if (task.subtasks && task.subtasks.length > 0) {
+                        <div class="board-subtask-toggle" (click)="toggleTaskExpand(task.id, $event)"
+                            style="display: flex; align-items: center; gap: 8px; padding: 4px 0; margin-top: 4px; color: var(--text-secondary); cursor: pointer; user-select: none;">
+                            <div style="display: flex; align-items: center; gap: 4px;">
+                                <span class="material-symbols-outlined" style="font-size: 16px;">
+                                    {{ task.isExpanded !== false ? 'expand_more' : 'chevron_right' }}
+                                </span>
+                                <span style="font-size: 12px; font-weight: 500;">Subtasks ({{ task.subtasks.length
+                                    }})</span>
+                            </div>
+
+                            <div class="board-progress-mini"
+                                style="flex: 1; height: 5px; background: rgba(0,0,0,0.05); border-radius: 3px; overflow: hidden; position: relative;">
+                                <div class="progress-fill" [style.width.%]="getSubtaskProgress(task)"
+                                    style="height: 100%; background: #4f46e5; transition: width 0.3s ease; border-radius: 3px;">
+                                </div>
+                            </div>
+                            <span
+                                style="font-size: 11px; font-weight: 600; min-width: 28px; text-align: right; color: var(--text-primary);">{{
+                                getSubtaskProgress(task) }}%</span>
+                        </div>
+
+                        @if (task.isExpanded !== false) {
+                        <div class="board-subtask-list" style="margin-top: 8px;">
+                            <ng-container
+                                *ngTemplateOutlet="boardSubtaskList; context: { subtasks: task.subtasks, level: 0, parentTaskId: task.id }"></ng-container>
+                        </div>
+                        }
+                        }
+
+                        @if (task.dueDate || task.assigneeIds.length || getTotalTime(task)) {
+                        <div class="task-footer">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                @if (task.dueDate) {
+                                <div class="due-date">
+                                    <span class="material-symbols-outlined">schedule</span>
+                                    {{ task.dueDate | date:'MMM d':'en-US' }}
+                                </div>
+                                }
+
+                                @if (getTotalTime(task)) {
+                                <div class="task-time-badge" [class.active]="isTimerActive(task.id)">
+                                    <span class="material-symbols-outlined">timer</span>
+                                    <span>{{ getTotalTime(task) }}</span>
+                                    @if (isTimerActive(task.id)) {
+                                    <div class="active-timer-dot" title="Active Timer"></div>
+                                    }
+                                </div>
+                                }
+                            </div>
+
+                            <div class="task-avatars">
+                                @for (assigneeId of task.assigneeIds; track assigneeId) {
+                                @if (getMemberById(assigneeId); as member) {
+                                <div class="avatar micro" [style.background-color]="member.avatarColor"
+                                    [title]="member.name">
+                                    {{ getMemberInitials(member.name) }}
+                                </div>
+                                }
+                                }
+                            </div>
+                        </div>
+                        }
+                    </div>
+                    }
+
+                    @if (!isViewer()) {
+                    <button class="add-task-btn" (click)="addTask(column.id)">
+                        <span class="material-symbols-outlined">add</span> Add Task
+                    </button>
+                    }
+                </div>
+            </div>
+            }
+            @if (isAdminOrLead()) {
+            @if (isAddingColumn()) {
+            <div class="board-column adding-column">
+                <div class="column-header">
+                    <input type="text" class="column-title-input" [ngModel]="newColumnName()"
+                        (ngModelChange)="newColumnName.set($event)" (keyup.enter)="saveNewColumn()"
+                        (keyup.escape)="cancelAddColumn()" placeholder="Column name..." autofocus>
+                </div>
+                <div class="column-creation-actions">
+                    <button class="btn btn-primary btn-sm" (click)="saveNewColumn()">Add</button>
+                    <button class="btn btn-ghost btn-sm" (click)="cancelAddColumn()">Cancel</button>
+                </div>
+            </div>
+            } @else {
+            <button class="add-column-card" (click)="addColumn()">
+                <span class="material-symbols-outlined">add</span>
+                <span>Add Column</span>
+            </button>
+            }
+            }
+
+            <!-- Remote Cursors Overlay -->
+            <div class="cursors-overlay">
+                @for (c of rt.remoteCursors() | keyvalue; track c.key) {
+                    <div class="remote-cursor" [style.left.%]="c.value.x" [style.top.%]="c.value.y" [style.color]="c.value.avatarColor">
+                        <span class="material-symbols-outlined">near_me</span>
+                        <span class="cursor-label" [style.background-color]="c.value.avatarColor">{{ c.value.userName }}</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    } @else {
+    <div class="list-view-container" cdkDropListGroup>
+        @for (column of columns(); track column.id) {
+        <div class="list-group">
+            <div class="list-group-header">
+                <div class="group-title">
+                    <span class="column-dot" [style.background-color]="column.color"></span>
+                    <span class="group-name">{{ column.name }}</span>
+                    <span class="group-count">{{ getTasksByColumn(column.id).length }}</span>
+                </div>
+                @if (!isViewer()) {
+                <button class="header-add-btn" (click)="addTask(column.id)">
+                    <span class="material-symbols-outlined">add</span>
+                </button>
+                }
+            </div>
+
+            <div class="list-tasks" cdkDropList [id]="column.id" [cdkDropListData]="getTasksByColumn(column.id)"
+                (cdkDropListDropped)="drop($event)" [cdkDropListDisabled]="isViewer()">
+                <div class="list-header-row">
+                    <div class="col-title">TASK TITLE</div>
+                    <div class="col-priority">PRIORITY</div>
+                    <div class="col-date">DUE DATE</div>
+                    <div class="col-assignee">ASSIGNEE</div>
+                    <div class="col-time">TIME</div>
+                </div>
+
+                @for (task of getTasksByColumn(column.id); track task.id) {
+                <div class="task-list-row" cdkDrag [cdkDragDisabled]="isBlocked(task) || isViewer()"
+                    (cdkDragStarted)="isDragging.set(true)" (cdkDragEnded)="isDragging.set(false)"
+                    [class.blocked-task]="isBlocked(task)" (click)="openTask(task.id)">
+                    <div class="col-title">
+                        <div class="title-wrapper">
+                            <span class="task-name">{{ task.title }}</span>
+                            @if (task.subtasks && task.subtasks.length > 0) {
+                            <div class="subtask-progress-mini">
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill" [style.width.%]="getSubtaskProgress(task)"></div>
+                                </div>
+                                <span class="progress-text">{{ task.subtasks.length }} subtasks</span>
+                            </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-priority">
+                        <span class="priority-badge-sm" [ngClass]="'priority-' + task.priority">
+                            {{ task.priority }}
+                        </span>
+                    </div>
+                    <div class="col-date">
+                        {{ task.dueDate ? (task.dueDate | date:'MMM d, yyyy':'en-US') : '-' }}
+                    </div>
+                    <div class="col-assignee">
+                        <div class="assignee-list-mini">
+                            @for (assigneeId of task.assigneeIds; track assigneeId) {
+                            @if (getMemberById(assigneeId); as member) {
+                            <div class="avatar-mini" [style.background-color]="member.avatarColor"
+                                [title]="member.name">
+                                {{ getMemberInitials(member.name) }}
+                            </div>
+                            }
+                            }
+                            @if (task.assigneeIds.length === 0) { - }
+                        </div>
+                    </div>
+                    <div class="col-time">
+                        @if (getTotalTime(task)) {
+                        <span class="time-spent" [class.active]="isTimerActive(task.id)">
+                            {{ getTotalTime(task) }}
+                        </span>
+                        } @else { - }
+                    </div>
+                </div>
+                }
+
+            </div>
+        </div>
+        }
+    </div>
+    }
+
+    @if (selectedTaskId()) {
+    <app-task-detail [projectId]="projectId()" [taskId]="selectedTaskId()!" [isNew]="isNewTask()" [columns]="columns()"
+        [workspaceMembers]="workspaceMembers()" (closed)="closeTask()" (confirmed)="confirmNewTask()">
+    </app-task-detail>
+    }
+</div>
+
+<ng-template #boardSubtaskList let-subtasks="subtasks" let-level="level" let-parentTaskId="parentTaskId">
+    <div class="board-subtasks" style="display: flex; flex-direction: column; gap: 4px;">
+        @for (st of subtasks; track st.id) {
+        <div class="board-subtask-node" [style.padding-left.px]="level > 0 ? 12 : 0"
+            [style.border-left]="level > 0 ? '1px solid var(--border-color)' : 'none'"
+            [style.margin-left.px]="level > 0 ? 6 : 0">
+            <div class="board-subtask-row" style="display: flex; align-items:flex-start; gap: 6px; padding: 4px 0;">
+
+                @if (st.subtasks && st.subtasks.length > 0) {
+                <button class="btn-icon-ghost sm" (click)="toggleSubTaskExpand(parentTaskId, st.id, $event)"
+                    style="padding: 0; min-width: unset; width: 16px; height: 16px; margin-top: 2px;">
+                    <span class="material-symbols-outlined" style="font-size: 14px;">
+                        {{ st.isExpanded !== false ? 'expand_more' : 'chevron_right' }}
+                    </span>
+                </button>
+                } @else {
+                <span style="display:inline-block; width:16px;"></span>
+                }
+
+                <input type="checkbox" [checked]="st.completed" (change)="toggleSubTask(parentTaskId, st.id, $event)"
+                    (click)="$event.stopPropagation()" [disabled]="isViewer()" style="margin-top: 3px;" />
+
+                <span [class.completed]="st.completed"
+                    style="font-size: 13px; color: var(--text-secondary); line-height: 1.4; flex: 1;">{{ st.title
+                    }}</span>
+            </div>
+
+            @if (st.subtasks && st.subtasks.length > 0 && st.isExpanded !== false) {
+            <ng-container
+                *ngTemplateOutlet="boardSubtaskList; context: { subtasks: st.subtasks, level: level + 1, parentTaskId: parentTaskId }"></ng-container>
+            }
+        </div>
+        }
+    </div>
+</ng-template>

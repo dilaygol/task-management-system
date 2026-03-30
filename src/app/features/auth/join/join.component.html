@@ -1,0 +1,108 @@
+<div class="auth-layout">
+    <div class="auth-brand">
+        <div class="brand-content">
+            <div class="brand-logo">
+                <span class="material-symbols-outlined">analytics</span>
+                <span class="brand-name">EnterpriseFlow</span>
+            </div>
+            <h1 class="brand-title">Join your team's workspace.</h1>
+            <p class="brand-subtitle">Enter the invite code shared by your team admin to get started instantly.</p>
+        </div>
+    </div>
+
+    <div class="auth-form-panel">
+        <div class="form-container">
+            @if (step() === 'code') {
+            <h2 class="form-title">Join a Workspace</h2>
+            <p class="form-subtitle">Enter the 6-character invite code you received.</p>
+
+            @if (errorMessage()) {
+            <div class="error-banner">
+                <span class="material-symbols-outlined">error</span>
+                {{ errorMessage() }}
+            </div>
+            }
+
+            <form [formGroup]="codeForm" (ngSubmit)="validateCode()" novalidate>
+                <div class="form-field">
+                    <label class="field-label">Invite Code</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">vpn_key</span>
+                        <input type="text" formControlName="code" placeholder="ABC123" class="input code-input"
+                            maxlength="6" />
+                    </div>
+                    @if (codeForm.get('code')?.touched && codeForm.get('code')?.hasError('required')) {
+                    <span class="field-error">Davet kodu gerekli.</span>
+                    }
+                </div>
+                <button type="submit" class="btn-signin" [disabled]="isLoading()">
+                    @if (isLoading()) {
+                    <span class="spinner"></span> Checking...
+                    } @else {
+                    Verify Code →
+                    }
+                </button>
+            </form>
+            }
+
+            @if (step() === 'register') {
+            <h2 class="form-title">Almost there!</h2>
+            <p class="form-subtitle">Create your account to join <strong>{{ inviteInfo()?.workspaceName }}</strong>.</p>
+
+            @if (errorMessage()) {
+            <div class="error-banner">
+                <span class="material-symbols-outlined">error</span>
+                {{ errorMessage() }}
+            </div>
+            }
+
+            <form [formGroup]="registerForm" (ngSubmit)="onRegister()" novalidate>
+                <div class="form-field">
+                    <label class="field-label">Full Name</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">person</span>
+                        <input type="text" formControlName="name" placeholder="John Doe" class="input" />
+                    </div>
+                    @if (registerForm.get('name')?.touched && registerForm.get('name')?.hasError('required')) {
+                    <span class="field-error">İsim gerekli.</span>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="field-label">Work Email</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">mail</span>
+                        <input type="email" formControlName="email" placeholder="name&#64;company.com" class="input" />
+                    </div>
+                    @if (registerForm.get('email')?.touched && registerForm.get('email')?.hasError('required')) {
+                    <span class="field-error">E-posta adresi gerekli.</span>
+                    }
+                </div>
+                <div class="form-field">
+                    <label class="field-label">Password</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">lock</span>
+                        <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+                            placeholder="Min. 8 characters" class="input" />
+                        <button type="button" class="password-toggle" (click)="togglePassword()">
+                            <span class="material-symbols-outlined">{{ showPassword() ? 'visibility_off' : 'visibility'
+                                }}</span>
+                        </button>
+                    </div>
+                    @if (registerForm.get('password')?.touched && registerForm.get('password')?.hasError('required')) {
+                    <span class="field-error">Şifre gerekli.</span>
+                    }
+                </div>
+                <button type="submit" class="btn-signin" [disabled]="isLoading()">
+                    @if (isLoading()) {
+                    <span class="spinner"></span> Joining...
+                    } @else {
+                    Join Workspace
+                    }
+                </button>
+            </form>
+            }
+
+            <p class="invite-link">Already have an account? <a routerLink="/auth/login">Sign in →</a></p>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,242 @@
+<div class="create-page">
+    <div class="create-content">
+        <div class="create-left">
+            <h1>{{ isEditing() ? 'Edit Workspace' : 'Create New Workspace' }}</h1>
+            <p class="page-subtitle">{{ isEditing() ? 'Update your workspace settings and brand identity.' : 'Set up a dedicated home for your team\'s projects and workflows.' }}</p>
+
+            <!-- Stepper -->
+            <div class="stepper">
+                @for (step of [1, 2, 3]; track step) {
+                <div class="step" [class.active]="currentStep() === step" [class.done]="currentStep() > step">
+                    <div class="step-circle">{{ step }}</div>
+                    <span class="step-label">
+                        @switch (step) {
+                        @case (1) { DETAILS }
+                        @case (2) { BRAND }
+                        @case (3) { TEAM }
+                        }
+                    </span>
+                </div>
+                @if (step < 3) { <div class="step-line" [class.active]="currentStep() > step">
+            </div> }
+            }
+        </div>
+
+        <form [formGroup]="form">
+            <!-- Step 1 -->
+            @if (currentStep() === 1) {
+            <div class="step-content card-section">
+                <div class="section-title-row">
+                    <span class="material-symbols-outlined">grid_view</span>
+                    <h3>Workspace Details</h3>
+                </div>
+                <div class="form-field">
+                    <div class="field-header">
+                        <label class="field-label">Workspace Name</label>
+                        <span class="char-counter" [class.near-limit]="(form.get('name')?.value?.length ?? 0) > 25">
+                            {{ form.get('name')?.value?.length ?? 0 }}/30
+                        </span>
+                    </div>
+                    <input type="text" formControlName="name" placeholder="Acme Design Team" class="input"
+                        maxlength="30" (input)="autoSlug()" />
+                    @if (form.get('name')?.touched && form.get('name')?.hasError('required')) { <span
+                        class="field-error">Workspace name is required.</span> }
+                </div>
+
+                <div class="form-field">
+                    <label class="field-label">Industry</label>
+                    <select formControlName="industry" class="input select-input">
+                        @for (ind of industries; track ind) { <option [value]="ind">{{ ind }}</option> }
+                    </select>
+                </div>
+            </div>
+            }
+
+            <!-- Step 2 -->
+            @if (currentStep() === 2) {
+            <div class="step-content card-section">
+                <div class="section-title-row">
+                    <span class="material-symbols-outlined">palette</span>
+                    <h3>Brand Identity</h3>
+                </div>
+                <div class="brand-grid" style="grid-template-columns: 1fr;">
+                    <div class="brand-col">
+                        <label class="field-label">Primary Brand Color</label>
+                        <div class="color-presets">
+                            @for (c of presetColors; track c) {
+                            <button type="button" class="color-dot" [style.background-color]="c"
+                                [class.selected]="form.get('color')?.value === c" (click)="selectColor(c)"></button>
+                            }
+                        </div>
+                        <div class="custom-color-row">
+                            <span>Custom Hex:</span>
+                            <div class="color-preview" [style.background-color]="form.get('color')?.value"></div>
+                            <input type="text" formControlName="customColor" class="input color-hex-input"
+                                (input)="onCustomColorChange($any($event.target).value)" />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <div class="field-header">
+                        <label class="field-label">Description (optional)</label>
+                        <span class="char-counter" [class.near-limit]="(form.get('description')?.value?.length ?? 0) > 130">
+                            {{ form.get('description')?.value?.length ?? 0 }}/150
+                        </span>
+                    </div>
+                    <textarea formControlName="description" placeholder="Short description..." class="input"
+                        maxlength="150" rows="3"></textarea>
+                </div>
+            </div>
+            }
+        </form>
+
+        <!-- Step 3: Team Management -->
+        @if (currentStep() === 3) {
+        <div class="step-content card-section">
+            <div class="section-title-row">
+                <span class="material-symbols-outlined">group</span>
+                <h3>Team Management</h3>
+            </div>
+
+            <!-- Members List -->
+            <div class="team-list">
+                @for (m of workspaceMembers(); track m.userId) {
+                <div class="team-row">
+                    <div class="avatar-circle" [style.background-color]="m.avatarColor">{{ m.name[0] }}</div>
+                    <div class="member-info">
+                        <span class="m-name">{{ m.name }}</span>
+                        <span class="m-email">{{ m.email }}</span>
+                    </div>
+                    @if (m.userId === user()?.id) {
+                    <span class="role-locked">{{ m.role }} (You)</span>
+                    <span class="role-locked">{{ m.role }}</span>
+                    }
+                </div>
+                }
+            </div>
+
+            <button type="button" class="btn btn-secondary invite-btn" (click)="openInviteModal()">
+                <span class="material-symbols-outlined">person_add</span>
+                Invite Member
+            </button>
+
+            <!-- Invite Codes List -->
+            @if (inviteCodes().length > 0) {
+            <div class="codes-section">
+                <h4>Generated Invite Codes</h4>
+                <div class="codes-list">
+                    @for (ic of inviteCodes(); track ic.code) {
+                    <div class="code-row">
+                        <span class="code-value">{{ ic.code }}</span>
+                        <span class="code-status" [class.used]="ic.usedBy !== null">{{ ic.usedBy ? 'Used' : 'Active'
+                            }}</span>
+                        <button class="btn-copy" (click)="copyCode(ic.code)" [disabled]="ic.usedBy !== null">
+                            <span class="material-symbols-outlined">{{ copiedCode() === ic.code ? 'check' :
+                                'content_copy' }}</span>
+                        </button>
+                    </div>
+                    }
+                </div>
+            </div>
+            }
+        </div>
+        }
+
+        <!-- Actions -->
+        <div class="step-actions">
+            @if (currentStep() > 1) {
+            <button type="button" class="btn btn-secondary" (click)="prevStep()">Back</button>
+            } @else {
+            <button type="button" class="btn btn-secondary" (click)="goBack()">Cancel</button>
+            }
+            @if (currentStep() < 3) {
+            <button type="button" class="btn btn-primary" (click)="nextStep()" [disabled]="form.invalid">
+                Continue →
+            </button>
+            } @else {
+            <button type="button" class="btn btn-primary" (click)="finish()">
+                Go to Projects →
+            </button>
+            }
+        </div>
+    </div>
+
+    <!-- Right: Live Preview -->
+    <div class="create-right">
+        <div class="preview-label"><span class="material-symbols-outlined">visibility</span> LIVE PREVIEW</div>
+        <div class="preview-card">
+            <div class="preview-sidebar">
+                <div class="preview-ws-avatar" [style.background-color]="form.get('color')?.value">{{
+                    (form.get('name')?.value || 'W')[0] | uppercase }}</div>
+                <div class="preview-nav-item active"><span class="material-symbols-outlined">analytics</span></div>
+                <div class="preview-nav-item"><span class="material-symbols-outlined">folder</span></div>
+                <div class="preview-nav-item"><span class="material-symbols-outlined">chat</span></div>
+                <div class="preview-nav-item"><span class="material-symbols-outlined">settings</span></div>
+            </div>
+            <div class="preview-content">
+                <div class="preview-placeholder-bar" style="width: 60%"></div>
+                <div class="preview-placeholder-bar short" style="width: 40%"></div>
+                <div class="preview-board">
+                    <div class="preview-col">
+                        <div class="preview-dot" style="background: #f59e0b"></div>
+                        <div class="preview-card-mini"></div>
+                        <div class="preview-card-mini"></div>
+                    </div>
+                    <div class="preview-col">
+                        <div class="preview-dot" [style.background-color]="form.get('color')?.value"></div>
+                        <div class="preview-card-mini"></div>
+                    </div>
+                    <div class="preview-col">
+                        <div class="preview-dot" style="background: #10b981"></div>
+                        <div class="preview-card-mini"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="preview-info-box">
+            <span class="material-symbols-outlined">info</span>
+            <div>
+                <strong>Why customize?</strong>
+                <p>Your team will see this branding every day. Making it feel like home increases adoption by 40%.</p>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Invite Modal -->
+@if (showInviteModal()) {
+<div class="modal-backdrop" (click)="closeInviteModal()">
+    <div class="modal-content invite-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h2>Invite Member</h2>
+            <button class="btn-icon-ghost" (click)="closeInviteModal()">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <div class="modal-body" [formGroup]="inviteForm">
+            <div class="form-field">
+                <label class="field-label">Email (optional, for reference)</label>
+                <input type="email" formControlName="inviteEmail" placeholder="john@company.com" class="input" />
+            </div>
+            @if (generatedCode()) {
+            <div class="generated-code-box">
+                <span class="code-display">{{ generatedCode() }}</span>
+                <button class="btn btn-secondary btn-sm" (click)="copyCode(generatedCode()!)">
+                    <span class="material-symbols-outlined">{{ copiedCode() === generatedCode() ? 'check' :
+                        'content_copy' }}</span>
+                    {{ copiedCode() === generatedCode() ? 'Copied!' : 'Copy' }}
+                </button>
+            </div>
+            }
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" (click)="closeInviteModal()">Close</button>
+                <button type="button" class="btn btn-primary" (click)="generateCode()"
+                    [disabled]="generatedCode() !== null">
+                    {{ generatedCode() ? 'Code Generated' : 'Generate Code' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+}

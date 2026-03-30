@@ -1,0 +1,220 @@
+<div class="reports-page">
+    <!-- Top Filter Bar -->
+    <div class="page-header">
+        <div class="header-top">
+            <h1 class="page-title">
+                <span class="material-symbols-outlined title-icon">analytics</span>
+                Reports
+            </h1>
+            <div class="header-actions">
+                <!-- Actions could go here (e.g. Export) -->
+            </div>
+        </div>
+        <div class="header-bottom">
+            <div class="search-container">
+                <span class="material-symbols-outlined search-icon">search</span>
+                <input type="text" class="header-search-input" placeholder="Search report metrics...">
+            </div>
+            <div class="header-controls">
+                <!-- Project Selector - Hidden if in project context -->
+                @if (!isInProjectContext()) {
+                <select class="header-select" [ngModel]="selectedProject()?.id" (ngModelChange)="onProjectSelect($event)">
+                    <option value="" disabled>Select Project</option>
+                    @for (p of projects(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                    }
+                </select>
+                }
+
+                <select class="header-select" [ngModel]="filterPeriod()" (ngModelChange)="filterPeriod.set($event); loadData()">
+                    <option value="weekly">This Week</option>
+                    <option value="monthly">This Month</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @if (metrics(); as m) {
+    <!-- 4 Metric Cards -->
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-icon blue">
+                <span class="material-symbols-outlined">schedule</span>
+            </div>
+            <div class="metric-data">
+                <span class="metric-label">Cycle Time</span>
+                <div class="metric-val-row">
+                    <span class="metric-value">{{ formatDays(m.cycleTime) }}</span>
+                    @let ctTrend = getTrend(m.cycleTime, m.cycleTimePrev);
+                    <span class="trend-badge" [class.negative]="ctTrend.isPositive"
+                        [class.positive]="!ctTrend.isPositive">
+                        {{ ctTrend.value }}
+                    </span>
+                </div>
+                <span class="metric-desc">Avg. In Progress to Done</span>
+
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-icon purple">
+                <span class="material-symbols-outlined">timer</span>
+            </div>
+            <div class="metric-data">
+                <span class="metric-label">Lead Time</span>
+                <div class="metric-val-row">
+                    <span class="metric-value">{{ formatDays(m.leadTime) }}</span>
+                    @let ltTrend = getTrend(m.leadTime, m.leadTimePrev);
+                    <span class="trend-badge" [class.negative]="ltTrend.isPositive"
+                        [class.positive]="!ltTrend.isPositive">
+                        {{ ltTrend.value }}
+                    </span>
+                </div>
+                <span class="metric-desc">Avg. creation to Done</span>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-icon orange">
+                <span class="material-symbols-outlined">task_alt</span>
+            </div>
+            <div class="metric-data">
+                <span class="metric-label">Throughput</span>
+                <div class="metric-val-row">
+                    <span class="metric-value">{{ m.throughput }}</span>
+                    @let tpTrend = getTrend(m.throughput, m.throughputPrev);
+                    <span class="trend-badge" [class.positive]="tpTrend.isPositive"
+                        [class.negative]="!tpTrend.isPositive">
+                        {{ tpTrend.value }}
+                    </span>
+                </div>
+                <span class="metric-desc">Tasks this week</span>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-icon green">
+                <span class="material-symbols-outlined">alarm</span>
+            </div>
+            <div class="metric-data">
+                <span class="metric-label">Total Time Spent</span>
+                <div class="metric-val-row">
+                    <span class="metric-value">{{ formatTime(m.totalTimeSpent) }}</span>
+                </div>
+                <span class="metric-desc">Aggregate logged time</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Middle Row -->
+    <div class="charts-row">
+
+        <div class="chart-card workload">
+            <div class="chart-header">
+                <h3>Workload Distribution</h3>
+                <p>Tasks assigned per user</p>
+            </div>
+            <div class="canvas-wrap">
+                <canvas id="workloadChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card throughput">
+            <div class="chart-header">
+                <h3>Throughput Trend</h3>
+                <p>Tasks completed over time (weekly)</p>
+            </div>
+            <div class="canvas-wrap">
+                <canvas id="throughputChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Row: Insights & Trend -->
+    <div class="bottom-row single">
+        <div class="insights-panel full-width">
+            <div class="panel-header">
+                <span class="material-symbols-outlined icon">temp_preferences_custom</span>
+                <h3>Smart Insights</h3>
+            </div>
+
+            <div class="insight-layout">
+                <!-- Left: Static Block -->
+                <div class="insight-box fixed-box">
+                    <span class="box-label">Estimated Completion</span>
+                    <div class="box-content">
+                        <span class="box-value">{{ m.smartInsights.estimatedCompletion }}</span>
+                        <span class="status-badge" [class.on-track]="m.smartInsights.isOnTrack">ON TRACK</span>
+                    </div>
+                    <p class="suggestion-text">{{ m.smartInsights.suggestion }}</p>
+                </div>
+
+                <!-- Right: Carousel Block -->
+                <div class="insight-carousel-container">
+                    @let detailed = m.smartInsights.detailedInsights;
+                    @if (detailed && detailed.length > 0) {
+                    <div class="carousel-wrapper">
+                        <button class="carousel-nav prev" (click)="prevInsight()" [disabled]="detailed.length <= 1">
+                            <span class="material-symbols-outlined">chevron_left</span>
+                        </button>
+
+                        <div class="carousel-content">
+                            @for (d of detailed; track $index) {
+                            <div class="insight-box carousel-item" 
+                                 [class.active]="$index === currentInsightIndex()"
+                                 [class]="'p-' + d.priority">
+                                <div class="detailed-header">
+                                    <span class="material-symbols-outlined d-icon">
+                                        @if (d.type === 'bottleneck') { warning }
+                                        @else if (d.type === 'workload') { group }
+                                        @else if (d.type === 'prediction') { auto_awesome }
+                                        @else if (d.type === 'overdue') { event_busy }
+                                        @else { hourglass_empty }
+                                    </span>
+
+                                    <span class="box-label">{{ d.type | titlecase }}</span>
+                                </div>
+                                <p class="suggestion-text"><strong>{{ d.message }}</strong></p>
+                                @if (d.actionItem) {
+                                <p class="action-text">{{ d.actionItem }}</p>
+                                }
+                            </div>
+                            }
+                        </div>
+
+                        <button class="carousel-nav next" (click)="nextInsight()" [disabled]="detailed.length <= 1">
+                            <span class="material-symbols-outlined">chevron_right</span>
+                        </button>
+                    </div>
+
+                    <!-- Pagination Dots -->
+                    @if (detailed.length > 1) {
+                    <div class="carousel-dots">
+                        @for (dot of detailed; track $index) {
+                        <button class="dot-btn" 
+                                [class.active]="$index === currentInsightIndex()"
+                                (click)="setInsight($index)">
+                        </button>
+                        }
+                    </div>
+                    }
+                    } @else {
+                        <div class="insight-box empty-insight">
+                            <span class="material-symbols-outlined">info</span>
+                            <p>No additional insights available at this time.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+
+
+        </div>
+    </div>
+    } @else {
+    <div class="empty-state">
+        <span class="material-symbols-outlined">analytics</span>
+        <h3>Generating Reports...</h3>
+        <p>Please wait while we gather your project data.</p>
+    </div>
+    }
+</div>

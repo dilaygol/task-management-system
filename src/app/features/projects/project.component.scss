@@ -1,0 +1,11 @@
+.project-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.project-content {
+    flex: 1;
+    overflow: auto;
+    background-color: var(--bg-body);
+}

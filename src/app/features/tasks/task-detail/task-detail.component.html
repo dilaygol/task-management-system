@@ -1,0 +1,374 @@
+@if (task(); as t) {
+<div class="side-panel-backdrop" (click)="close()"></div>
+<div class="side-panel">
+    <!-- Header -->
+    <div class="panel-header">
+        <div class="panel-title-container">
+            @if (editingTitle() && !isViewer()) {
+            <input class="title-input" [ngModel]="editTitleValue()" (ngModelChange)="editTitleValue.set($event)"
+                (blur)="saveTitle()" (keyup.enter)="saveTitle()" maxlength="30" autoFocus />
+            <div class="char-count">{{ editTitleValue().length }}/30</div>
+            } @else {
+            <h2 class="panel-title" [class.editable]="!isViewer()" (click)="!isViewer() && startEditTitle()">{{ currentTitle() }}</h2>
+            }
+        </div>
+        <div class="panel-header-actions">
+            @if (!isViewer()) {
+            <button class="btn btn-danger btn-sm" (click)="deleteTask()" title="Delete Task">
+                <span class="material-symbols-outlined" style="font-size:18px;">delete</span>
+            </button>
+            }
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <!-- Assignees -->
+        <div class="sp-field">
+            <label class="field-label">Assignees</label>
+            <div class="assignee-section">
+                <div class="assigned-users">
+                    <div class="assignee-profiles">
+                        @for (m of getAssignedMembers(); track m.userId) {
+                        <div class="user-avatar" [style.background-color]="m.avatarColor" [title]="m.name">
+                            {{ getMemberInitials(m.name) }}
+                        </div>
+                        }
+                    </div>
+                    @if (isAdminOrLead()) {
+                    <div class="assign-dropdown-container">
+                        <button class="add-assignee-btn" (click)="showAssignDropdown.set(!showAssignDropdown())">
+                            <span class="material-symbols-outlined">add</span>
+                        </button>
+                        @if (showAssignDropdown()) {
+                        <div class="assign-dropdown" (click)="$event.stopPropagation()">
+                            @for (m of workspaceMembers; track m.userId) {
+                            <button class="dropdown-item" (click)="toggleAssignee(m.userId)">
+                                <div class="user-avatar-sm" [style.background-color]="m.avatarColor">
+                                    {{ getMemberInitials(m.name) }}
+                                </div>
+                                <span class="m-name">{{ m.name }}</span>
+                                @if (isAssigned(m.userId)) {
+                                <span class="material-symbols-outlined check-icon">check</span>
+                                }
+                            </button>
+                            }
+                        </div>
+                        }
+                    </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Inline Details Layout -->
+        <div class="sp-details">
+            <div class="sp-field">
+                <label class="field-label">Status</label>
+                <select class="input input-sm" [ngModel]="getFieldValue('columnId', t.columnId)"
+                    (ngModelChange)="updateField('status', $event)" [disabled]="isViewer()">
+                    @for (col of columns; track col.id) {
+                    <option [value]="col.id">{{ col.name }}</option>
+                    }
+                </select>
+            </div>
+
+            
+            <div class="sp-field priority-field-full">
+                <label class="field-label">Priority</label>
+                <div class="priority-selector-row">
+                    <button class="p-btn" [class.active-p]="getFieldValue('priority', t.priority) === 'low'"
+                        (click)="updateField('priority', 'low')"><span class="dot d-low"></span> Low</button>
+                    <button class="p-btn" [class.active-p]="getFieldValue('priority', t.priority) === 'medium'"
+                        (click)="updateField('priority', 'medium')"><span class="dot d-medium"></span> Medium</button>
+                    <button class="p-btn" [class.active-p]="getFieldValue('priority', t.priority) === 'high'"
+                        (click)="updateField('priority', 'high')"><span class="dot d-high"></span> High</button>
+                    <button class="p-btn" [class.active-p]="getFieldValue('priority', t.priority) === 'critical'"
+                        (click)="updateField('priority', 'critical')"><span class="dot d-crit"></span> Critical</button>
+                </div>
+            </div>
+
+            <div class="sp-grid">
+                <div class="sp-field">
+                    <label class="field-label">Due Date</label>
+                    <input type="date" class="input input-sm" [ngModel]="getFieldValue('dueDate', t.dueDate ?? '')"
+                        (ngModelChange)="updateField('dueDate', $event)" [disabled]="isViewer()" />
+                </div>
+            </div>
+        </div>
+
+        <div class="sp-field desc-field">
+            <div class="field-header">
+                <label class="field-label">Description</label>
+                <div class="char-count">{{ getFieldValue('description', t.description).length }}/150</div>
+            </div>
+            <textarea class="input desc-area" [ngModel]="getFieldValue('description', t.description)"
+                (ngModelChange)="updateField('description', $event)" placeholder="Add description..."
+                maxlength="150" [disabled]="isViewer()"></textarea>
+        </div>
+
+        <!-- Subtasks -->
+        <div class="section">
+            <div class="section-header">
+                <h3>Subtasks</h3>
+                @if (t.subtasks.length > 0) {
+                <span class="progress-text">{{ getSubtaskProgress() }}%</span>
+                }
+            </div>
+            @if (t.subtasks.length > 0) {
+            <div class="subtask-bar">
+                <div class="subtask-fill" [style.width.%]="getSubtaskProgress()"></div>
+            </div>
+            }
+            <div class="subtask-list">
+                <ng-container
+                    *ngTemplateOutlet="subtaskListTemplate; context: { subtasks: t.subtasks, level: 0 }"></ng-container>
+
+                <ng-template #subtaskListTemplate let-subtasks="subtasks" let-level="level">
+                    @for (st of subtasks; track st.id) {
+                    <div class="subtask-node" [style.margin-left.px]="level > 0 ? 16 : 0">
+                        <div class="subtask-row">
+                            @if (st.subtasks && st.subtasks.length > 0) {
+                            <button class="btn-icon-ghost sm" (click)="toggleSubtaskExpand(st.id)"
+                                style="padding: 0; min-width: unset; width: 20px; height: 20px;">
+                                <span class="material-symbols-outlined" style="font-size: 16px;">
+                                    {{ st.isExpanded !== false ? 'expand_more' : 'chevron_right' }}
+                                </span>
+                            </button>
+                            } @else {
+                            <span style="display:inline-block; width:20px;"></span>
+                            }
+
+                            <input type="checkbox" [checked]="st.completed" (change)="toggleSubtask(st.id)"
+                                [disabled]="isViewer()" />
+                            <span [class.completed]="st.completed">{{ st.title }}</span>
+
+                            @if (!isViewer()) {
+                            <div class="subtask-actions" style="display: flex; gap: 4px;">
+                                @if (level < 2) { <button class="btn-icon-ghost sm" (click)="showSubtaskInput(st.id)"
+                                    title="Add nested subtask">
+                                    <span class="material-symbols-outlined" style="font-size: 16px">add</span>
+                                    </button>
+                                    }
+                                    <button class="delete-btn" (click)="deleteSubtask(st.id)" title="Delete subtask">
+                                        <span class="material-symbols-outlined" style="font-size: 16px">close</span>
+                                    </button>
+                            </div>
+                            }
+                        </div>
+
+                        @if (subtaskInputVisible() === st.id) {
+                        <div class="add-subtask-row nested-input" style="margin-left: 36px; margin-top: 8px;">
+                            <input class="input input-sm" placeholder="Add nested subtask..."
+                                [ngModel]="subtaskInputs[st.id]" (ngModelChange)="subtaskInputs[st.id] = $event"
+                                (keyup.enter)="addNestedSubtask(st.id)" maxlength="100" autofocus />
+                            <div style="display: flex; gap: 4px">
+                                <button class="btn btn-primary btn-sm" (click)="addNestedSubtask(st.id)">Add</button>
+                                <button class="btn btn-ghost btn-sm"
+                                    (click)="subtaskInputVisible.set(null)">Cancel</button>
+                            </div>
+                        </div>
+                        }
+
+                        @if (st.subtasks && st.subtasks.length > 0 && st.isExpanded !== false) {
+                        <div class="nested-subtasks" style="margin-top: 8px;">
+                            <ng-container
+                                *ngTemplateOutlet="subtaskListTemplate; context: { subtasks: st.subtasks, level: level + 1 }"></ng-container>
+                        </div>
+                        }
+                    </div>
+                    }
+                </ng-template>
+            </div>
+            @if (!isViewer()) {
+            <div class="add-subtask-row">
+                <input class="input input-sm" placeholder="Add subtask..." [ngModel]="newSubtask()"
+                    (ngModelChange)="newSubtask.set($event)" (keyup.enter)="addSubtask()" maxlength="100" />
+                <button class="btn btn-ghost btn-sm" (click)="addSubtask()">Add</button>
+            </div>
+            }
+        </div>
+
+        <!-- Dependencies -->
+        <div class="section deps-section">
+            <h3 style="display: flex; align-items: center; gap: 6px;">Dependencies <span
+                    class="material-symbols-outlined" style="font-size: 18px">link</span></h3>
+
+            <div class="dep-block">
+                <h4>This task depends on:</h4>
+                @if (blockingTasks().length > 0) {
+                <div class="dep-list">
+                    @for (dep of blockingTasks(); track dep.id) {
+                    <div class="dep-item">
+                        <span class="material-symbols-outlined status-icon" [class.done]="isTaskDone(dep.id)"
+                            [class.pending]="!isTaskDone(dep.id)">
+                            {{ isTaskDone(dep.id) ? 'check_circle' : 'lock' }}
+                        </span>
+                        <span class="dep-title">{{ dep.title }}</span>
+                        @if (!isViewer()) {
+                        <button class="btn-icon-ghost" (click)="removeDependency(dep.id)" title="Remove dependency">
+                            <span class="material-symbols-outlined">close</span>
+                        </button>
+                        }
+                    </div>
+                    }
+                </div>
+                } @else {
+                <p class="text-muted text-sm" style="margin-bottom: 8px;">No dependencies</p>
+                }
+
+                @if (!isViewer()) {
+                <div class="dep-add-control">
+                    <input class="input input-sm" style="width: 100%" placeholder="Add dependency (search tasks)..."
+                        [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                        (focus)="showDepDropdown.set(true)" (blur)="hideDropdownAfterDelay()" />
+
+                    @if (showDepDropdown() && searchQuery().trim()) {
+                    <div class="dep-dropdown">
+                        @for (rt of searchTasksForDep(); track rt.id) {
+                        <button class="dep-dropdown-item" (click)="addDependency(rt.id)">
+                            {{ rt.title }}
+                        </button>
+                        }
+                        @if (searchTasksForDep().length === 0) {
+                        <div class="dep-dropdown-empty">No matching tasks</div>
+                        }
+                    </div>
+                    }
+                </div>
+                }
+            </div>
+
+            <div class="dep-block mt-4">
+                <h4>This task blocks:</h4>
+                @if (blockedTasks().length > 0) {
+                <div class="dep-list">
+                    @for (blocked of blockedTasks(); track blocked.id) {
+                    <div class="dep-item readonly">
+                        <span class="material-symbols-outlined status-icon pending">link</span>
+                        <span class="dep-title">{{ blocked.title }}</span>
+                    </div>
+                    }
+                </div>
+                } @else {
+                <p class="text-muted text-sm">Not blocking any tasks</p>
+                }
+            </div>
+        </div>
+
+
+        <!-- Time Tracking -->
+        <div class="section">
+            <h3>Time Tracking</h3>
+            @if (!isViewer()) {
+            <div class="time-row">
+                @if (isTracking()) {
+                <div class="timer">{{ formatSeconds(trackingSeconds()) }}</div>
+                <button class="btn btn-danger btn-sm" (click)="stopTracking()">Stop</button>
+                } @else {
+                <button class="btn btn-primary btn-sm" (click)="startTracking()">▶ Start Timer</button>
+                }
+                <span class="time-divider">or</span>
+                <input type="number" class="input input-sm time-input" placeholder="Hours" [ngModel]="manualHours()"
+                    (ngModelChange)="manualHours.set($event)" min="0" step="0.5" />
+                <button class="btn btn-ghost btn-sm" (click)="logManualTime()">Log</button>
+            </div>
+            }
+            <div class="total-time">Total: {{ getTotalTime() }}</div>
+        </div>
+
+        <!-- Attachments -->
+        <div class="section">
+            <h3>Attachments</h3>
+            @for (a of t.attachments; track a.id) {
+            <div class="attachment-item">
+                <span class="material-symbols-outlined">attach_file</span>
+                <span>{{ a.name }}</span>
+                <span class="att-size">{{ (a.size / 1024).toFixed(1) }}KB</span>
+            </div>
+            }
+            @if (!isViewer()) {
+            <label class="upload-btn">
+                <span class="material-symbols-outlined">cloud_upload</span> Upload File (max 500KB)
+                <input type="file" style="display:none" (change)="onFileSelect($event)" />
+            </label>
+            }
+        </div>
+
+        <!-- Comments -->
+        <div class="section comments-section">
+            <h3>Comments</h3>
+            <div class="comments-list">
+                @for (c of t.comments; track c.id) {
+                <div class="comment-item" [class.editing-comment]="editingCommentId() === c.id">
+                    <div class="comment-avatar" [style.background-color]="c.avatarColor">{{ c.userName[0] }}</div>
+                    <div class="comment-body">
+                        <div class="comment-meta">
+                            <strong>{{ c.userName }}</strong> 
+                            <span>{{ getTimeAgo(c.timestamp) }}</span>
+                            @if (c.editedAt) {
+                                <span class="comment-edited-label">(edited)</span>
+                            }
+                        </div>
+                        
+                        @if (editingCommentId() === c.id) {
+                            <div class="comment-edit-form">
+                                <textarea class="input comment-edit-input" [(ngModel)]="editCommentText" maxlength="150" autofocus></textarea>
+                                <div class="comment-edit-actions">
+                                    <button class="btn btn-primary btn-xs" (click)="saveEditComment(c.id)">Save</button>
+                                    <button class="btn btn-ghost btn-xs" (click)="cancelEditComment()">Cancel</button>
+                                </div>
+                            </div>
+                        } @else {
+                            <p>{{ c.text }}</p>
+                        }
+
+                        @if (user()?.id === c.userId && editingCommentId() !== c.id) {
+                            <div class="comment-actions">
+                                <button class="comment-action-btn" (click)="startEditComment(c)" title="Edit comment">
+                                    <span class="material-symbols-outlined">edit</span>
+                                </button>
+                                <button class="comment-action-btn" (click)="deleteComment(c.id)" title="Delete comment">
+                                    <span class="material-symbols-outlined">delete</span>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+                }
+            </div>
+            @if (!isViewer()) {
+            <div class="comment-input-wrapper">
+                <div class="comment-input-inline">
+                    <input class="input" placeholder="Write a comment..." [ngModel]="newComment()"
+                        (ngModelChange)="newComment.set($event)" (keyup.enter)="addComment()" maxlength="150" />
+                    <button class="btn btn-primary btn-sm" (click)="addComment()">Send</button>
+                </div>
+                <div class="char-count-inline">{{ newComment().length }}/150</div>
+            </div>
+            }
+        </div>
+    </div>
+
+    @if (!isViewer()) {
+    <div class="panel-footer">
+        <div class="action-footer-row">
+            <button class="btn-icon-close-footer" (click)="close()" title="Close Panel">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+            @if (isNew) {
+            <button class="btn btn-primary btn-main-action" (click)="saveAndConfirm()">
+                <span class="material-symbols-outlined">add_task</span>
+                Add Task
+            </button>
+            } @else {
+            <button class="btn btn-primary btn-main-action" (click)="saveAndClose()" [disabled]="!isDirty()">
+                <span class="material-symbols-outlined">save</span>
+                Save
+            </button>
+            }
+
+        </div>
+    </div>
+    }
+</div>
+}

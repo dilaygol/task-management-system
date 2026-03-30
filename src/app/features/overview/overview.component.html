@@ -1,0 +1,273 @@
+<div class="workspace-overview">
+    <!-- Header -->
+    <div class="overview-header">
+        <div class="header-left">
+            <div class="breadcrumbs">
+                <a routerLink="/workspaces">Workspaces</a> /
+                <span>{{ activeWorkspace()?.name }}</span>
+            </div>
+            <h1>Workspace Overview</h1>
+        </div>
+    </div>
+
+    <div class="overview-main">
+
+        <!-- Active Projects -->
+        <div class="projects-section">
+            <div class="section-header">
+                <h2>Active Projects</h2>
+                @if (isAdminOrLead()) {
+                <button class="btn-primary-sm" (click)="openCreateProject()">
+                    <span class="material-symbols-outlined">add</span>
+                    <span>Create New Project</span>
+                </button>
+                }
+            </div>
+
+            <div class="filters-bar">
+                <div class="search-box">
+                    <span class="material-symbols-outlined">search</span>
+                    <input type="text" placeholder="Search projects..." [ngModel]="searchText()"
+                        (ngModelChange)="searchText.set($event)" />
+                </div>
+
+                <div class="filters-actions">
+                    <div class="dropdown-wrapper">
+                        <button class="btn-ghost-sm" (click)="toggleSortMenu()" title="Sort By">
+                            <span class="material-symbols-outlined">sort</span>
+                            <span>Sort By</span>
+                        </button>
+                        @if (isSortMenuOpen()) {
+                        <div class="dropdown-menu">
+                            <button (click)="setSortBy('Deadline')" [class.active]="sortBy() === 'Deadline'">
+                                Deadline {{ sortBy() === 'Deadline' ? (sortDirection() === 'asc' ? '↓' : '↑') : '' }}
+                            </button>
+                            <button (click)="setSortBy('Progress')" [class.active]="sortBy() === 'Progress'">
+                                Progress {{ sortBy() === 'Progress' ? (sortDirection() === 'asc' ? '↓' : '↑') : '' }}
+                            </button>
+                            <button (click)="setSortBy('Alphabetical')" [class.active]="sortBy() === 'Alphabetical'">
+                                A-Z {{ sortBy() === 'Alphabetical' ? (sortDirection() === 'asc' ? '↓' : '↑') : '' }}
+                            </button>
+                        </div>
+                        }
+                    </div>
+                    <div class="dropdown-wrapper">
+                        <button class="btn-ghost-sm" (click)="toggleFilterMenu()" title="Filter">
+                            <span class="material-symbols-outlined">filter_list</span>
+                            <span>Filter</span>
+                        </button>
+                        @if (isFilterMenuOpen()) {
+                        <div class="dropdown-menu">
+                            <div class="menu-label">Status</div>
+                            <button (click)="setStatusFilter('All')" [class.active]="statusFilter() === 'All'">All
+                            </button>
+                            <button (click)="setStatusFilter('Delayed')"
+                                [class.active]="statusFilter() === 'Delayed'">Delayed</button>
+                            <button (click)="setStatusFilter('In Progress')"
+                                [class.active]="statusFilter() === 'In Progress'">In Progress</button>
+                            <button (click)="setStatusFilter('Upcoming')"
+                                [class.active]="statusFilter() === 'Upcoming'">Upcoming</button>
+                        </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="projects-grid">
+                @for (project of paginatedProjects(); track project.id) {
+                <div class="project-card"
+                    [routerLink]="['/workspace', activeWorkspace()!.id, 'projects', project.id, 'tasks']">
+
+                    @if (canManageProject(project)) {
+                    <div class="project-actions">
+                        <button class="action-btn" (click)="editProject(project, $event)" title="Edit Project">
+                            <span class="material-symbols-outlined">edit</span>
+                        </button>
+                        <button class="action-btn delete" (click)="deleteProject(project.id, $event)"
+                            title="Delete Project">
+                            <span class="material-symbols-outlined">delete</span>
+                        </button>
+                    </div>
+                    }
+
+                    <div class="card-top">
+                        <div class="project-icon-wrapper">
+                            <div class="project-letter" [style.background-color]="project.color + '20'"
+                                [style.color]="project.color">
+                                {{ project.name[0].toUpperCase() }}
+                            </div>
+                        </div>
+                        <div class="project-info">
+                            <h3>{{ project.name }}</h3>
+                            <p>{{ project.startDate | date:'MMM d':'en-US' }} - {{ project.endDate | date:'MMM d':'en-US' }}</p>
+                        </div>
+                        <span class="status-badge" [ngClass]="getStatusBadge(project).class">
+                            {{ getStatusBadge(project).text }}
+                        </span>
+                        <span class="role-badge" [class]="getRoleBadgeClass(getProjectUserRole(project))">
+                            {{ getRoleLabel(getProjectUserRole(project)) }}
+                        </span>
+                    </div>
+
+                    <div class="card-progress">
+                        <div class="progress-info">
+                            <span>Progress</span>
+                            <span>{{ getProgress(project) }}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" [style.width.%]="getProgress(project)"></div>
+                        </div>
+                    </div>
+
+                    <div class="card-footer">
+                        <div class="card-stats">
+                        </div>
+                    </div>
+                </div>
+                }
+
+            </div>
+
+            <div class="pagination-footer">
+                <div class="pagination-controls">
+                    <button class="pagination-btn arrow" (click)="firstPage()" [disabled]="currentPage() === 1"
+                        title="First Page">
+                        <span class="material-symbols-outlined">keyboard_double_arrow_left</span>
+                    </button>
+                    <button class="pagination-btn arrow" (click)="prevPage()" [disabled]="currentPage() === 1"
+                        title="Previous Page">
+                        <span class="material-symbols-outlined">chevron_left</span>
+                    </button>
+
+                    <div class="page-numbers">
+                        @for (page of pageNumbers(); track page) {
+                        <button class="pagination-btn number" [class.active]="currentPage() === page"
+                            (click)="setPage(page)">
+                            {{ page }}
+                        </button>
+                        }
+                    </div>
+
+                    <button class="pagination-btn arrow" (click)="nextPage()"
+                        [disabled]="currentPage() === totalPages()" title="Next Page">
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                    <button class="pagination-btn arrow" (click)="lastPage()"
+                        [disabled]="currentPage() === totalPages()" title="Last Page">
+                        <span class="material-symbols-outlined">keyboard_double_arrow_right</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Workspace Members Sidebar -->
+        <div class="activity-section">
+            <div class="section-header members-header">
+                <h2>Workspace Members</h2>
+                <div class="member-search-bar">
+                    <div class="search-box minimal">
+                        <span class="material-symbols-outlined">search</span>
+                        <input type="text" placeholder="Search members..." [ngModel]="memberSearchText()"
+                            (ngModelChange)="memberSearchText.set($event)" />
+                    </div>
+                </div>
+                @if (isAdminOrLead()) {
+                <button class="btn-icon-add" (click)="openInviteModal()" title="Add Member">
+                    <span class="material-symbols-outlined">person_add</span>
+                </button>
+                }
+            </div>
+
+            <div class="activity-list">
+                @for (member of paginatedMembers(); track member.userId) {
+                <div class="activity-item member-item">
+                    <div class="member-avatar-box">
+                        <div class="member-avatar-circle" [style.background-color]="member.avatarColor">
+                            {{ getInitials(member.name) }}
+                            <span class="status-indicator online"></span>
+                        </div>
+                    </div>
+                    <div class="activity-details">
+                        <p class="activity-text"><strong>{{ member.name }}</strong></p>
+                        <p class="member-email">{{ member.email }}</p>
+                    </div>
+                    @if (isAdminOrLead() && member.userId !== currentUser()?.id) {
+                    <button class="btn-remove-member" (click)="removeMember(member.userId)" title="Remove Member">
+                        <span class="material-symbols-outlined">person_remove</span>
+                    </button>
+                    }
+                </div>
+                }
+
+                @if (filteredMembers().length === 0) {
+                <div class="empty-members">
+                    <span class="material-symbols-outlined">person_off</span>
+                    <p>No members found</p>
+                </div>
+                }
+            </div>
+
+            @if (memberTotalPages() >= 1) {
+            <div class="pagination-minimal">
+                <button class="mini-page-btn" (click)="prevMemberPage()" [disabled]="memberCurrentPage() === 1">
+                    <span class="material-symbols-outlined">chevron_left</span>
+                </button>
+                <div class="mini-page-info">
+                    <span>{{ memberCurrentPage() }}</span>
+                    <span class="divider">/</span>
+                    <span>{{ memberTotalPages() }}</span>
+                </div>
+                <button class="mini-page-btn" (click)="nextMemberPage()"
+                    [disabled]="memberCurrentPage() === memberTotalPages()">
+                    <span class="material-symbols-outlined">chevron_right</span>
+                </button>
+            </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+<!-- Invite Member Modal -->
+@if (showInviteModal()) {
+<div class="modal-backdrop" (click)="closeInviteModal()">
+    <div class="modal-card invite-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Invite Member</h3>
+            <button class="btn-icon-ghost" (click)="closeInviteModal()">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            @if (!generatedCode()) {
+            <div class="form-field">
+                <label class="field-label">Email (optional, for reference)</label>
+                <input type="email" class="input" placeholder="john@company.com" [(ngModel)]="inviteEmail" />
+            </div>
+            } @else {
+            <div class="invite-success">
+                <div class="success-icon">
+                    <span class="material-symbols-outlined">check_circle</span>
+                </div>
+                <h4>Invite Code Generated!</h4>
+                <p>Share this code with the person you want to invite.</p>
+                <div class="code-display">
+                    <code>{{ generatedCode() }}</code>
+                    <button class="btn-icon-ghost" title="Copy code">
+                        <span class="material-symbols-outlined">content_copy</span>
+                    </button>
+                </div>
+            </div>
+            }
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn btn-ghost" (click)="closeInviteModal()">Close</button>
+            @if (!generatedCode()) {
+            <button class="btn btn-primary" (click)="generateInviteCode()">Generate Code</button>
+            }
+        </div>
+    </div>
+</div>
+}

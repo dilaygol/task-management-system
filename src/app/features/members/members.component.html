@@ -1,0 +1,212 @@
+<div class="members-page">
+
+    <div class="page-header">
+        <div class="header-top">
+            <h1 class="page-title">
+                <span class="material-symbols-outlined title-icon">group</span>
+                Project Members
+            </h1>
+            <div class="header-actions">
+                @if (canInvite()) {
+                <button class="btn-primary-sm" (click)="openInviteModal()">
+                    <span class="material-symbols-outlined">person_add</span>
+                    Add to Project
+                </button>
+                }
+            </div>
+        </div>
+        <div class="header-bottom">
+            <div class="search-container">
+                <span class="material-symbols-outlined search-icon">search</span>
+                <input type="text" class="header-search-input" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                    placeholder="Search project members...">
+            </div>
+            <div class="header-controls">
+                <select class="header-select" [ngModel]="roleFilter()" (ngModelChange)="roleFilter.set($event)">
+                    <option value="All Roles">All Roles</option>
+                    @for (role of availableRoles; track role) {
+                    <option [value]="role">{{ role }}</option>
+                    }
+                </select>
+                <select class="header-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+                    <option value="All Status">All Status</option>
+                    <option value="Active">Active</option>
+                    <option value="Offline">Offline</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="members-main">
+
+        <div class="members-card">
+
+            <div class="table-container">
+                <table class="members-table">
+                    <thead>
+                        <tr>
+                            <th>NAME</th>
+                            <th>ROLE</th>
+                            <th>STATUS</th>
+                            <th>LAST ACTIVE</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (member of paginatedMembers(); track member.userId) {
+                        <tr>
+                            <td>
+                                <div class="member-profile">
+                                    <div class="avatar" [style.background-color]="member.avatarColor">
+                                        {{ getInitials(member.name) }}
+                                    </div>
+                                    <div class="info">
+                                        <span class="name">{{ member.name }}</span>
+                                        <span class="email">{{ member.email }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                @if (editingMemberId() === member.userId) {
+                                <select class="role-select" [ngModel]="temporaryRole()"
+                                    (ngModelChange)="temporaryRole.set($event)">
+                                    @for (role of availableRoles; track role) {
+                                    <option [value]="role">{{ role }}</option>
+                                    }
+                                </select>
+                                } @else {
+                                <span class="role-badge" [attr.data-role]="member.role">{{ getRoleLabel(member.role) }}</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="status-badge" [ngClass]="'status-' + member.status.toLowerCase()">
+                                    <span class="status-dot"></span>
+                                    {{ member.status }}
+                                </span>
+                            </td>
+                            <td class="last-active">{{ member.lastActive }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    @if (canChangeRole() && member.userId !== currentUser()?.id) {
+                                        @if (editingMemberId() === member.userId) {
+                                            <button class="btn-icon-primary" (click)="saveRole(member)" title="Save Role">
+                                                <span class="material-symbols-outlined">check</span>
+                                            </button>
+                                            <button class="btn-icon-ghost" (click)="cancelEditingRole()" title="Cancel">
+                                                <span class="material-symbols-outlined">close</span>
+                                            </button>
+                                        } @else {
+                                            <button class="btn-icon-ghost" (click)="startEditingRole(member)" title="Edit Role">
+                                                <span class="material-symbols-outlined">edit</span>
+                                            </button>
+                                        }
+                                    }
+
+                                    @if (canRemoveMember() && member.userId !== currentUser()?.id && editingMemberId() !== member.userId) {
+                                    <button class="btn-icon-ghost" (click)="removeMember(member.userId)"
+                                        title="Remove from Project">
+                                        <span class="material-symbols-outlined text-danger">person_remove</span>
+                                    </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                         } @empty {
+                            <tr>
+                                <td colspan="5" class="empty-state">No members found in this project.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card-footer">
+                <span class="pagination-info">Showing <strong>{{ (currentPage() - 1) * itemsPerPage() + 1 }}-{{
+                        Math.min(currentPage() * itemsPerPage(), filteredMembers().length) }}</strong> of
+                    <strong>{{ filteredMembers().length }}</strong> members</span>
+
+                <div class="pagination-minimal">
+                    <button class="mini-page-btn" (click)="prev()" [disabled]="currentPage() === 1">
+                        <span class="material-symbols-outlined">chevron_left</span>
+                    </button>
+                    <div class="mini-page-info">
+                        <span>{{ currentPage() }}</span>
+                        <span class="divider">/</span>
+                        <span>{{ totalPages() }}</span>
+                    </div>
+                    <button class="mini-page-btn" (click)="next()" [disabled]="currentPage() === totalPages()">
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<!-- Add Member Modal -->
+@if (showInviteModal()) {
+<div class="modal-backdrop" (click)="closeInviteModal()">
+    <div class="modal-content invite-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h2>Add Member to Project</h2>
+            <button class="btn-icon-ghost" (click)="closeInviteModal()">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <div class="modal-body" [formGroup]="inviteForm">
+            <div class="form-field">
+                <label class="field-label">Workspace Member</label>
+                <div class="modal-search-wrapper">
+                    <span class="material-symbols-outlined">search</span>
+                    <input type="text" class="input search-small" [ngModel]="modalSearchQuery()"
+                        (ngModelChange)="modalSearchQuery.set($event)" [ngModelOptions]="{standalone: true}"
+                        placeholder="Search members...">
+                </div>
+
+                <div class="member-selection-list">
+                    @for (m of filteredWorkspaceMembers(); track m.userId) {
+                    <div class="selection-item" [class.selected]="inviteForm.get('selectedUserId')?.value === m.userId"
+                        (click)="inviteForm.patchValue({selectedUserId: m.userId})">
+                        <div class="avatar-small" [style.background-color]="m.avatarColor">
+                            {{ getInitials(m.name) }}
+                        </div>
+                        <div class="item-info">
+                            <span class="item-name">{{ m.name }}</span>
+                            <span class="item-email">{{ m.email }}</span>
+                        </div>
+                        
+                        <div class="item-role-action" (click)="$event.stopPropagation()">
+                            <select class="role-select-mini" [ngModel]="modalMemberRoles()[m.userId]"
+                                (ngModelChange)="updateModalMemberRole(m.userId, $event)" [ngModelOptions]="{standalone: true}">
+                                @for (role of availableRoles; track role) {
+                                <option [value]="role">{{ role }}</option>
+                                }
+                            </select>
+                        </div>
+
+                        @if (inviteForm.get('selectedUserId')?.value === m.userId) {
+                        <span class="material-symbols-outlined check-icon">check_circle</span>
+                        }
+                    </div>
+                    } @empty {
+                    <p class="empty-selection">No members found.</p>
+                    }
+                </div>
+                @if (availableWorkspaceMembers().length === 0) {
+                <p class="field-hint text-warning">All workspace members are already in this project.</p>
+                }
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" (click)="closeInviteModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" (click)="addMemberToProject()"
+                    [disabled]="!inviteForm.get('selectedUserId')?.value">
+                    Add to Project
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+}

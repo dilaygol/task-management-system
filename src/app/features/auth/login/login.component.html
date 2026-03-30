@@ -1,0 +1,90 @@
+<div class="auth-layout">
+    <!-- Left Panel: Brand -->
+    <div class="auth-brand">
+        <div class="brand-content">
+            <div class="brand-logo">
+                <span class="material-symbols-outlined">analytics</span>
+                <span class="brand-name">EnterpriseFlow</span>
+            </div>
+            <h1 class="brand-title">Empower your team with advanced project management.</h1>
+            <p class="brand-subtitle">Streamline workflows, visualize progress with Kanban boards, and manage complex
+                workspaces all in one secure platform.</p>
+            <div class="social-proof">
+                <div class="avatar-stack">
+                    <div class="proof-avatar" style="background-color: #135BEC">A</div>
+                    <div class="proof-avatar" style="background-color: #10b981">B</div>
+                    <div class="proof-avatar" style="background-color: #8b5cf6">C</div>
+                    <div class="proof-avatar-count">+2k</div>
+                </div>
+                <div class="proof-text">
+                    <span>Trusted by leading teams</span>
+                    <div class="stars">★★★★★</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Form -->
+    <div class="auth-form-panel">
+        <div class="form-container">
+            <h2 class="form-title">Welcome back</h2>
+            <p class="form-subtitle">Enter your credentials to access your reports.</p>
+
+            @if (errorMessage()) {
+            <div class="error-banner">
+                <span class="material-symbols-outlined">error</span>
+                {{ errorMessage() }}
+            </div>
+            }
+
+            <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+                <!-- Email -->
+                <div class="form-field">
+                    <label class="field-label">Work Email</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">mail</span>
+                        <input type="email" formControlName="email" placeholder="name&#64;company.com" class="input" />
+                    </div>
+                    @if (form.get('email')?.touched && form.get('email')?.hasError('required')) {
+                    <span class="field-error">E-posta adresi gerekli.</span>
+                    }
+                    @if (form.get('email')?.touched && form.get('email')?.hasError('email')) {
+                    <span class="field-error">Geçerli bir e-posta adresi giriniz.</span>
+                    }
+                </div>
+
+                <!-- Password -->
+                <div class="form-field">
+                    <label class="field-label">Password</label>
+                    <div class="input-icon-wrapper">
+                        <span class="material-symbols-outlined input-icon">lock</span>
+                        <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+                            placeholder="••••••••" class="input" />
+                        <button type="button" class="password-toggle" (click)="togglePassword()">
+                            <span class="material-symbols-outlined">{{ showPassword() ? 'visibility_off' : 'visibility'
+                                }}</span>
+                        </button>
+                    </div>
+                    @if (form.get('password')?.touched && form.get('password')?.hasError('required')) {
+                    <span class="field-error">Şifre gerekli.</span>
+                    }
+                    @if (form.get('password')?.touched && form.get('password')?.hasError('minlength')) {
+                    <span class="field-error">Şifre en az 8 karakter olmalıdır.</span>
+                    }
+                </div>
+
+                <button type="submit" class="btn-signin" [disabled]="isLoading()">
+                    @if (isLoading()) {
+                    <span class="spinner"></span> Signing in...
+                    } @else {
+                    Sign in
+                    }
+                </button>
+            </form>
+
+            <p class="invite-link">
+                Don't have an account? <a routerLink="/auth/register">Create one →</a>
+            </p>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,218 @@
+<div class="ws-page">
+    <!-- Header removed as it is now in the app shell sidebar/footer -->
+
+    <!-- Content -->
+    <div class="ws-content">
+        <!-- Welcome -->
+        <div class="welcome-section">
+            <h1>Welcome back, {{ (user()?.name?.split(' ') ?? [''])[0] }} 👋</h1>
+            <p>Here's what's happening across your workspaces today.</p>
+        </div>
+
+        <!-- Action Cards -->
+        <div class="action-cards">
+            <!-- Create -->
+            <div class="action-card action-card-light" routerLink="/workspaces/create">
+                <div class="action-card-icon">
+                    <span class="material-symbols-outlined">add</span>
+                </div>
+                <div class="action-big-icon">
+                    <span class="material-symbols-outlined">add_circle</span>
+                </div>
+                <h3>Create New Workspace</h3>
+                <p>Set up a new organization for your team, add members, and start collaborating instantly.</p>
+                <button class="btn btn-primary btn-sm">Get Started →</button>
+            </div>
+
+            <!-- Join -->
+            <div class="action-card action-card-dark">
+                <div class="action-card-icon">
+                    <span class="material-symbols-outlined">group_add</span>
+                </div>
+                <h3>Join a Workspace</h3>
+                <p>Enter an invite code to join an existing team and access their boards.</p>
+                <label class="invite-label">INVITE CODE</label>
+                <div class="invite-input-row">
+                    <input type="text" placeholder="Ex: ab-123-cd" class="invite-input" [ngModel]="inviteCode()"
+                        (ngModelChange)="inviteCode.set($event)" />
+                    <button class="btn btn-primary" (click)="joinWorkspace()">Join</button>
+                </div>
+                @if (inviteError()) {
+                <span class="invite-error">{{ inviteError() }}</span>
+                }
+            </div>
+        </div>
+
+        <!-- Workspaces Grid + Recent Projects -->
+        <div class="main-grid">
+            <!-- Left: Your Workspaces -->
+            <div class="workspaces-section">
+                <div class="section-header">
+                    <div class="section-title">
+                        <span class="material-symbols-outlined">grid_view</span>
+                        <h2>Your Workspaces</h2>
+                    </div>
+                    <div class="btn-create-header" routerLink="/workspaces/create" title="Create New Workspace">
+                        <span class="material-symbols-outlined">add</span>
+                    </div>
+                </div>
+
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <span class="material-symbols-outlined">search</span>
+                        <input type="text" placeholder="Search workspaces..." [ngModel]="searchQuery()"
+                            (ngModelChange)="searchQuery.set($event)">
+                    </div>
+
+                    <div class="filters-actions">
+                        <div class="dropdown-wrapper">
+                            <button class="btn-ghost-sm" (click)="toggleSortMenu()" title="Sort By">
+                                <span class="material-symbols-outlined">sort</span>
+                                <span>Sort By</span>
+                            </button>
+                            @if (isSortMenuOpen()) {
+                            <div class="dropdown-menu">
+                                <button (click)="setSortOption('newest')" [class.active]="sortOption() === 'newest'">
+                                    Newest
+                                </button>
+                                <button (click)="setSortOption('oldest')" [class.active]="sortOption() === 'oldest'">
+                                    Oldest
+                                </button>
+                                <button (click)="setSortOption('name-asc')" [class.active]="sortOption() === 'name-asc'">
+                                    A-Z
+                                </button>
+                                <button (click)="setSortOption('name-desc')"
+                                    [class.active]="sortOption() === 'name-desc'">
+                                    Z-A
+                                </button>
+                            </div>
+                            }
+                        </div>
+                        <div class="dropdown-wrapper">
+                            <button class="btn-ghost-sm" (click)="toggleFilterMenu()" title="Filter">
+                                <span class="material-symbols-outlined">filter_list</span>
+                                <span>Filter</span>
+                            </button>
+                            @if (isFilterMenuOpen()) {
+                            <div class="dropdown-menu">
+                                <div class="menu-label">Industry</div>
+                                <button (click)="setIndustryFilter('all')"
+                                    [class.active]="industryFilter() === 'all'">All</button>
+                                @for (industry of allIndustries().slice(1); track industry) {
+                                <button (click)="setIndustryFilter(industry)"
+                                    [class.active]="industryFilter() === industry">
+                                    {{ industry }}
+                                </button>
+                                }
+                            </div>
+                            }
+                        </div>
+                        <div class="view-toggle">
+                            <button class="toggle-btn" [class.active]="viewMode() === 'grid'"
+                                (click)="viewMode.set('grid')">
+                                <span class="material-symbols-outlined">grid_view</span>
+                            </button>
+                            <button class="toggle-btn" [class.active]="viewMode() === 'list'"
+                                (click)="viewMode.set('list')">
+                                <span class="material-symbols-outlined">view_list</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                @if (workspaces().length === 0) {
+                <div class="empty-state">
+                    <span class="material-symbols-outlined">folder_open</span>
+                    <p>No workspaces found yet. Create a new one!</p>
+                </div>
+                } @else {
+                <div class="ws-grid" [class.list-mode]="viewMode() === 'list'">
+                    @for (ws of paginatedWorkspaces(); track ws.id) {
+                    <div class="ws-card" (click)="selectWorkspace(ws)">
+                        <div class="ws-card-content">
+                            <div class="ws-left">
+                                <div class="ws-avatar" [style.background-color]="ws.color">
+                                    {{ getInitials(ws.name) }}
+                                </div>
+                                @if (ws.industry) {
+                                <div class="ws-industry-tag" 
+                                    [style.color]="getIndustryColor(ws.industry)"
+                                    [style.background-color]="getIndustryBackground(ws.industry)">
+                                    {{ ws.industry }}
+                                </div>
+                                }
+                            </div>
+                            <div class="ws-right">
+                                <div class="ws-title-bar">
+                                    <h4 class="ws-card-name">{{ ws.name }}</h4>
+                                    <div class="ws-card-actions">
+                                        @if (getUserRole(ws) === 'Admin') {
+                                        <button class="btn-icon-sm" (click)="editWorkspace($event, ws)"
+                                            title="Edit Workspace">
+                                            <span class="material-symbols-outlined">edit</span>
+                                        </button>
+                                        <button class="btn-icon-sm btn-delete" (click)="deleteWorkspace($event, ws.id)"
+                                            title="Delete Workspace">
+                                            <span class="material-symbols-outlined">delete</span>
+                                        </button>
+                                        }
+                                    </div>
+                                </div>
+                                <p class="ws-card-desc">{{ ws.description || ws.slug }}</p>
+                            </div>
+                        </div>
+
+                        <div class="ws-card-footer">
+                            <div class="members-stack">
+                                @for (m of ws.members.slice(0, 3); track m.userId) {
+                                <div class="member-dot" [style.background-color]="m.avatarColor" [title]="m.name">
+                                    {{ m.name[0] }}
+                                </div>
+                                }
+                                @if (ws.members.length > 3) {
+                                <span class="member-count">+{{ ws.members.length - 3 }}</span>
+                                }
+                            </div>
+                            <span class="ws-updated">Updated {{ getTimeAgo(ws.updatedAt) }}</span>
+                        </div>
+                    </div>
+                    }
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="pagination-footer">
+                    <div class="pagination-controls">
+                        <button class="pagination-btn arrow" (click)="firstPage()" [disabled]="currentPage() === 1"
+                            title="First Page">
+                            <span class="material-symbols-outlined">keyboard_double_arrow_left</span>
+                        </button>
+                        <button class="pagination-btn arrow" (click)="prevPage()" [disabled]="currentPage() === 1"
+                            title="Previous Page">
+                            <span class="material-symbols-outlined">chevron_left</span>
+                        </button>
+
+                        <div class="page-numbers">
+                            @for (page of pageNumbers(); track page) {
+                            <button class="pagination-btn number" [class.active]="currentPage() === page"
+                                (click)="setPage(page)">
+                                {{ page }}
+                            </button>
+                            }
+                        </div>
+
+                        <button class="pagination-btn arrow" (click)="nextPage()"
+                            [disabled]="currentPage() === totalPages()" title="Next Page">
+                            <span class="material-symbols-outlined">chevron_right</span>
+                        </button>
+                        <button class="pagination-btn arrow" (click)="lastPage()"
+                            [disabled]="currentPage() === totalPages()" title="Last Page">
+                            <span class="material-symbols-outlined">keyboard_double_arrow_right</span>
+                        </button>
+                    </div>
+                </div>
+                }
+            </div>
+
+            <!-- Right side removed (Recent Projects, Pro Tip) -->
+        </div>
+    </div>

@@ -1,0 +1,20 @@
+@use '../login/login.component' as login;
+
+.features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.feature-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.9375rem;
+
+    .material-symbols-outlined {
+        font-size: 20px;
+        color: #34d399;
+    }
+}
